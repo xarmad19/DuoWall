@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.2.0] - 2026-12-03
+
+### ✨ New Feature: "Apply Global DuoWall Theme" inside Muelle & Live Optical Glass Sync
+
+- **Muelle Settings Studio (`Appearance` Tab)**:
+  - Added an **Apply Global DuoWall Theme** action button and **DuoWall Global** preset tile directly inside Muelle's `Appearance` section (`muelle-settings.exe`).
+  - Reads DuoWall's active optical Glass style from `%LOCALAPPDATA%\DuoWallBySRMD\duowall-global-glass.json` (plus `customGlass` inside `%APPDATA%\Muelle\config.json`) and applies it cleanly across both the Dock and Top Menu Bar.
+- **Custom DuoWall Glass Renderer (`muelle.exe`)**:
+  - Extended Muelle's DirectComposition / Direct2D `appearance` & `scene` pipeline to render DuoWall's exact background tint RGBA, menu bar tint RGBA, border stroke color & thickness, corner radius, liquid-glass sheen highlight, outer shadow/glow, text polarity, and glass/lens backdrop flags.
+- **Bidirectional DuoWall Integration (`Muelle Dock` & `Widget Studio`)**:
+  - Updated DuoWall's `Muelle Dock` tab with **Apply Global DuoWall Theme** and **DuoWall Global** appearance options.
+  - Changes made in DuoWall's Global Glass Studio automatically publish `duowall-global-glass.json` and live-update Muelle whenever `DuoWall Global` is active.
+
+---
+
 ## [2.1.0] - 2026-12-03
 
 ### 🌟 Headline Upgrade: Muelle Dock & Menu Bar

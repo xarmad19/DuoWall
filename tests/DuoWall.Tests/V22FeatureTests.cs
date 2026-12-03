@@ -478,6 +478,53 @@ public sealed class V22FeatureTests : IDisposable
         Assert.Contains(ver, full);
     }
 
+    [Fact]
+    public void MuelleConfigService_ExportsAndAppliesExactDuoWallGlobalGlassTheme()
+    {
+        string muelleCfgPath = Path.Combine(_tempDir, "Muelle", "config.json");
+        string globalGlassPath = Path.Combine(_tempDir, "DuoWallBySRMD", "duowall-global-glass.json");
+        var service = new MuelleConfigService(muelleCfgPath);
+
+        var style = new GlassmorphismStyle
+        {
+            Name = "Neon Cyber Glass",
+            SurfaceTheme = WidgetSurfaceTheme.Glassmorphism,
+            AppearanceVariant = GlassAppearanceVariant.Neon,
+            BackgroundTintHex = "#0B1120",
+            BackgroundTransparency = 0.35,
+            BackgroundOpacity = 0.72,
+            BorderColorHex = "#38BDF8",
+            BorderTransparency = 0.25,
+            BorderThickness = 1.5,
+            CornerRadius = 14,
+            HighlightIntensity = 0.55,
+            OuterShadowIntensity = 0.40,
+            GlowIntensity = 0.65,
+            AccentHex = "#38BDF8",
+            TextPrimaryHex = "#F8FAFC",
+            EnableBackdropBlur = true
+        };
+
+        var applied = service.ApplyDuoWallGlobalTheme(style, syncMenuBar: true, globalGlassPath: globalGlassPath);
+
+        Assert.True(File.Exists(globalGlassPath));
+        Assert.True(File.Exists(muelleCfgPath));
+        Assert.Equal("Neon Cyber Glass", applied.Label);
+        Assert.Equal((uint?)14, applied.CornerRadius);
+        Assert.Equal((byte)15, applied.BorderThicknessTenths);
+        Assert.True(applied.LightContent);
+        Assert.True(applied.Glass);
+
+        var prefs = service.LoadPreferences();
+        Assert.Equal(MuelleAppearance.DuoWall, prefs.Appearance);
+        Assert.False(prefs.SeparateMenuBarAppearance);
+
+        string rawCfg = File.ReadAllText(muelleCfgPath);
+        Assert.Contains("\"appearance\": \"duowall\"", rawCfg);
+        Assert.Contains("\"customGlass\"", rawCfg);
+        Assert.Contains("\"backgroundTint\"", rawCfg);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_tempDir, recursive: true); } catch { }

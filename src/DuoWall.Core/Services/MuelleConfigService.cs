@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using DuoWall.Core.Theming;
 
 namespace DuoWall.Core.Services;
@@ -13,7 +14,28 @@ public enum MuelleAppearance
     Dark,
     Frosted,
     Clear,
-    LiquidGlass
+    LiquidGlass,
+    DuoWall
+}
+
+/// <summary>
+/// Wire format matching Muelle's `CustomGlassTheme` (`crates/muelle-config/src/lib.rs`)
+/// and `%LOCALAPPDATA%\DuoWallBySRMD\duowall-global-glass.json`.
+/// </summary>
+public sealed class CustomGlassThemeData
+{
+    public byte[] BackgroundTint { get; set; } = [16, 20, 34, 175];
+    public byte[] BarTint { get; set; } = [16, 20, 34, 158];
+    public byte[] BorderColor { get; set; } = [255, 255, 255, 62];
+    public uint? CornerRadius { get; set; } = 16;
+    public byte BorderThicknessTenths { get; set; } = 10;
+    public byte SheenAlpha { get; set; } = 42;
+    public byte ShadowAlpha { get; set; } = 110;
+    public byte[] ShadowColor { get; set; } = [0, 0, 0, 255];
+    public bool LightContent { get; set; } = true;
+    public bool Glass { get; set; } = true;
+    public bool Lens { get; set; } = true;
+    public string? Label { get; set; }
 }
 
 public enum MuelleDockPosition
@@ -126,6 +148,7 @@ public sealed class MuellePreferences
     public MuelleMascotCharacter MascotCharacter { get; set; } = MuelleMascotCharacter.Santa;
     public bool MascotAlwaysVisible { get; set; } = true;
     public bool MascotBreakReminder { get; set; }
+    public CustomGlassThemeData? CustomGlass { get; set; }
 }
 
 /// <summary>
@@ -137,6 +160,13 @@ public sealed class MuelleConfigService
     private static readonly JsonSerializerOptions WriteOpts = new()
     {
         WriteIndented = true
+    };
+
+    private static readonly JsonSerializerOptions CustomGlassJsonOpts = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
     private readonly string _configPath;
@@ -155,6 +185,12 @@ public sealed class MuelleConfigService
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "Muelle",
             "config.json");
+
+    public static string GetDuoWallGlobalGlassPath() =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "DuoWallBySRMD",
+            "duowall-global-glass.json");
 
     /// <summary>
     /// Seeds `%APPDATA%\Muelle\config.json` with safe defaults on first DuoWall launch
@@ -292,6 +328,8 @@ public sealed class MuelleConfigService
         root["menuBarAppearance"] = prefs.SeparateMenuBarAppearance
             ? FormatAppearance(prefs.MenuBarAppearance)
             : null;
+        if (prefs.CustomGlass != null)
+            root["customGlass"] = JsonSerializer.SerializeToNode(prefs.CustomGlass, CustomGlassJsonOpts);
 
         root["dockPosition"] = prefs.DockPosition.ToString().ToLowerInvariant();
         root["iconSize"] = clampedIconSize;
@@ -342,6 +380,213 @@ public sealed class MuelleConfigService
         root["mascotBreakReminder"] = prefs.MascotBreakReminder;
 
         WriteAtomic(root);
+    }
+
+    /// <summary>
+    /// Converts a DuoWall <see cref="GlassmorphismStyle"/> into exact optical parameters
+    /// understood by Muelle's custom DuoWall renderer.
+    /// </summary>
+    public static CustomGlassThemeData BuildCustomGlassTheme(GlassmorphismStyle style)
+    {
+        (byte pR, byte pG, byte pB) = ParseRgbHex(style.BackgroundTintHex, 255, 255, 255);
+        (byte sR, byte sG, byte sB) = ParseRgbHex(style.GradientSecondaryHex, 96, 165, 250);
+        (byte bR, byte bG, byte bB) = ParseRgbHex(style.BorderColorHex, 255, 255, 255);
+        (byte aR, byte aG, byte aB) = ParseRgbHex(style.AccentHex, 96, 165, 250);
+        (byte tR, byte tG, byte tB) = ParseRgbHex(style.TextPrimaryHex, 248, 250, 252);
+
+        double lum = 0.299 * tR + 0.587 * tG + 0.114 * tB;
+        bool lightContent = lum >= 128.0;
+
+        if (style.SurfaceTheme == WidgetSurfaceTheme.TransparentMinimal)
+        {
+            byte minShadow = (byte)Math.Clamp(Math.Round(style.OuterShadowIntensity * 255.0), 38, 220);
+            return new CustomGlassThemeData
+            {
+                BackgroundTint = [0, 0, 0, 0],
+                BarTint = [0, 0, 0, 28],
+                BorderColor = [0, 0, 0, 0],
+                CornerRadius = 0,
+                BorderThicknessTenths = 0,
+                SheenAlpha = 0,
+                ShadowAlpha = minShadow,
+                ShadowColor = [0, 0, 0, minShadow],
+                LightContent = lightContent,
+                Glass = false,
+                Lens = false,
+                Label = style.Name
+            };
+        }
+
+        uint cornerRadius = (uint)Math.Clamp(Math.Round(style.CornerRadius), 0, 32);
+        byte borderThicknessTenths = (byte)Math.Clamp(Math.Round(style.BorderThickness * 10.0), 0, 40);
+
+        if (style.SurfaceTheme != WidgetSurfaceTheme.Glassmorphism)
+        {
+            byte cardAlpha = (byte)Math.Clamp(Math.Round((1.0 - style.BackgroundTransparency) * 255.0), 140, 252);
+            byte cardBarAlpha = (byte)Math.Clamp((int)cardAlpha, 160, 248);
+            byte cardBorderAlpha = style.BorderThickness <= 0.05
+                ? (byte)0
+                : (byte)Math.Clamp(Math.Round((1.0 - style.BorderTransparency) * 255.0), 40, 255);
+            byte matteShadow = (byte)Math.Clamp(Math.Round(Math.Max(style.OuterShadowIntensity * 0.6, style.GlowIntensity * 0.78) * 255.0), 0, 220);
+            bool matteGlow = style.GlowIntensity > style.OuterShadowIntensity * 0.72 && style.GlowIntensity > 0.05;
+
+            return new CustomGlassThemeData
+            {
+                BackgroundTint = [pR, pG, pB, cardAlpha],
+                BarTint = [pR, pG, pB, cardBarAlpha],
+                BorderColor = [bR, bG, bB, cardBorderAlpha],
+                CornerRadius = cornerRadius,
+                BorderThicknessTenths = borderThicknessTenths,
+                SheenAlpha = 0,
+                ShadowAlpha = matteShadow,
+                ShadowColor = matteGlow ? [aR, aG, aB, matteShadow] : [0, 0, 0, matteShadow],
+                LightContent = lightContent,
+                Glass = false,
+                Lens = false,
+                Label = style.Name
+            };
+        }
+
+        double transp = Math.Clamp(style.BackgroundTransparency, 0.0, 0.98);
+        double surfaceOpacity = Math.Clamp(style.BackgroundOpacity, 0.02, 0.95);
+        double effectiveTintAlpha = Math.Clamp((1.0 - transp * 0.65) * surfaceOpacity * 0.78, 0.04, 0.90);
+
+        byte fR = pR, fG = pG, fB = pB;
+        if (style.AppearanceVariant == GlassAppearanceVariant.Midnight)
+        {
+            fR = (byte)Math.Clamp(pR + 6, 0, 255);
+            fG = (byte)Math.Clamp(pG + 10, 0, 255);
+            fB = (byte)Math.Clamp(pB + 23, 0, 255);
+        }
+        else if (style.AppearanceVariant == GlassAppearanceVariant.Aurora)
+        {
+            fR = (byte)Math.Clamp((pR * 2 + sR) / 3, 0, 255);
+            fG = (byte)Math.Clamp((pG * 2 + sG) / 3, 0, 255);
+            fB = (byte)Math.Clamp((pB * 2 + sB) / 3, 0, 255);
+        }
+
+        byte fillAlpha = (byte)Math.Clamp(Math.Round(effectiveTintAlpha * 255.0), 10, 235);
+        byte barAlpha = (byte)Math.Clamp(Math.Round(effectiveTintAlpha * 0.92 * 255.0), 12, 230);
+        byte bAlpha = style.BorderThickness <= 0.05
+            ? (byte)0
+            : (byte)Math.Clamp(Math.Round((1.0 - Math.Clamp(style.BorderTransparency, 0.0, 1.0)) * 255.0), 15, 255);
+        byte sheenAlpha = (byte)Math.Clamp(Math.Round(Math.Clamp(style.HighlightIntensity, 0.0, 1.0) * 0.45 * 255.0), 0, 220);
+
+        double outer = Math.Clamp(style.OuterShadowIntensity, 0.0, 1.0);
+        double glow = Math.Clamp(style.GlowIntensity, 0.0, 1.0);
+        bool glowDominant = glow > outer * 0.72 && glow > 0.05;
+        double shadowStrength = (outer > 0.03 || glow > 0.03)
+            ? Math.Clamp(Math.Max(outer * 0.52, glow * 0.78), 0.05, 0.85)
+            : 0.0;
+        byte shadowAlpha = (byte)Math.Clamp(Math.Round(shadowStrength * 255.0), 0, 220);
+
+        return new CustomGlassThemeData
+        {
+            BackgroundTint = [fR, fG, fB, fillAlpha],
+            BarTint = [fR, fG, fB, barAlpha],
+            BorderColor = [bR, bG, bB, bAlpha],
+            CornerRadius = cornerRadius,
+            BorderThicknessTenths = borderThicknessTenths,
+            SheenAlpha = sheenAlpha,
+            ShadowAlpha = shadowAlpha,
+            ShadowColor = glowDominant ? [aR, aG, aB, shadowAlpha] : [0, 0, 0, shadowAlpha],
+            LightContent = lightContent,
+            Glass = style.EnableBackdropBlur,
+            Lens = style.EnableBackdropBlur && (style.HighlightIntensity >= 0.25 ||
+                   style.AppearanceVariant is GlassAppearanceVariant.Aurora or GlassAppearanceVariant.Crystal or GlassAppearanceVariant.Minimal),
+            Label = style.Name
+        };
+    }
+
+    public CustomGlassThemeData ExportDuoWallGlobalTheme(GlassmorphismStyle style, string? outputPath = null)
+    {
+        var data = BuildCustomGlassTheme(style);
+        string path = string.IsNullOrWhiteSpace(outputPath) ? GetDuoWallGlobalGlassPath() : outputPath;
+        string? dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+
+        WriteTextAtomic(path, JsonSerializer.Serialize(data, CustomGlassJsonOpts));
+        return data;
+    }
+
+    public CustomGlassThemeData ApplyDuoWallGlobalTheme(GlassmorphismStyle style, bool syncMenuBar = true, string? globalGlassPath = null)
+    {
+        var custom = ExportDuoWallGlobalTheme(style, globalGlassPath);
+        EnsureInitializedForDuoWall();
+        var root = ReadOrCreateRootJsonObject();
+        root["appearance"] = "duowall";
+        if (syncMenuBar)
+            root["menuBarAppearance"] = null;
+        root["customGlass"] = JsonSerializer.SerializeToNode(custom, CustomGlassJsonOpts);
+        WriteAtomic(root);
+        return custom;
+    }
+
+    public bool UpdateCustomGlassIfActive(GlassmorphismStyle style, string? globalGlassPath = null)
+    {
+        var custom = ExportDuoWallGlobalTheme(style, globalGlassPath);
+        if (!File.Exists(_configPath))
+            return false;
+
+        try
+        {
+            var root = ReadOrCreateRootJsonObject();
+            string? dockApp = GetString(root, "appearance");
+            string? mbApp = GetString(root, "menuBarAppearance");
+            bool isDuoWallActive =
+                string.Equals(dockApp, "duowall", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(mbApp, "duowall", StringComparison.OrdinalIgnoreCase);
+
+            if (!isDuoWallActive)
+                return false;
+
+            root["customGlass"] = JsonSerializer.SerializeToNode(custom, CustomGlassJsonOpts);
+            WriteAtomic(root);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private JsonObject ReadOrCreateRootJsonObject()
+    {
+        if (File.Exists(_configPath))
+        {
+            try
+            {
+                if (JsonNode.Parse(File.ReadAllText(_configPath)) is JsonObject existing)
+                    return existing;
+            }
+            catch { }
+        }
+
+        var root = BuildDefaultJsonObject(new MuellePreferences());
+        root["checkUpdates"] = false;
+        root["autoUpdate"] = false;
+        return root;
+    }
+
+    private static (byte r, byte g, byte b) ParseRgbHex(string? hex, byte fbR, byte fbG, byte fbB)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+            return (fbR, fbG, fbB);
+
+        string s = hex.Trim().TrimStart('#');
+        if (s.Length == 8)
+            s = s[2..];
+
+        if (s.Length == 6 &&
+            byte.TryParse(s[0..2], System.Globalization.NumberStyles.HexNumber, null, out byte r) &&
+            byte.TryParse(s[2..4], System.Globalization.NumberStyles.HexNumber, null, out byte g) &&
+            byte.TryParse(s[4..6], System.Globalization.NumberStyles.HexNumber, null, out byte b))
+        {
+            return (r, g, b);
+        }
+
+        return (fbR, fbG, fbB);
     }
 
     /// <summary>
@@ -412,15 +657,22 @@ public sealed class MuelleConfigService
 
     private void WriteAtomic(JsonObject root)
     {
-        string tempPath = _configPath + ".tmp";
-        string json = root.ToJsonString(WriteOpts);
-        File.WriteAllText(tempPath, json);
+        string? dir = Path.GetDirectoryName(_configPath);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+        WriteTextAtomic(_configPath, root.ToJsonString(WriteOpts));
+    }
+
+    private static void WriteTextAtomic(string targetPath, string content)
+    {
+        string tempPath = targetPath + ".tmp";
+        File.WriteAllText(tempPath, content);
 
         for (int attempt = 0; attempt < 5; attempt++)
         {
             try
             {
-                File.Move(tempPath, _configPath, overwrite: true);
+                File.Move(tempPath, targetPath, overwrite: true);
                 return;
             }
             catch (IOException) when (attempt < 4)
@@ -437,6 +689,7 @@ public sealed class MuelleConfigService
     private static string FormatAppearance(MuelleAppearance value) => value switch
     {
         MuelleAppearance.LiquidGlass => "liquidGlass",
+        MuelleAppearance.DuoWall => "duowall",
         _ => value.ToString().ToLowerInvariant()
     };
 
@@ -447,6 +700,8 @@ public sealed class MuelleConfigService
         if (normalized.Equals("liquidGlass", StringComparison.OrdinalIgnoreCase) ||
             normalized.Equals("aurora", StringComparison.OrdinalIgnoreCase))
             return MuelleAppearance.LiquidGlass;
+        if (normalized.Equals("duowall", StringComparison.OrdinalIgnoreCase))
+            return MuelleAppearance.DuoWall;
         return Enum.TryParse<MuelleAppearance>(normalized, ignoreCase: true, out var parsed)
             ? parsed
             : fallback;

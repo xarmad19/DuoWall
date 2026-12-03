@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DuoWall.App.Windows;
@@ -20,6 +21,7 @@ public sealed partial class MuelleDockViewModel : ObservableObject
 
     private AppSettings _settings = new();
     private bool _suppressPush;
+    private DispatcherTimer? _liveGlassSyncTimer;
 
     public MuelleDockViewModel(
         DuoWallDatabase db,
@@ -107,7 +109,9 @@ public sealed partial class MuelleDockViewModel : ObservableObject
 
         EnableMuelleDock = settings.EnableMuelleDock;
         MuelleConfigPath = _service.ConfigService.ConfigPath;
-        ActiveGlassSummary = _getLiveGlassStyle().Name;
+        var liveStyle = _getLiveGlassStyle();
+        ActiveGlassSummary = liveStyle.Name;
+        _service.ConfigService.UpdateCustomGlassIfActive(liveStyle);
 
         LoadFromMuelleConfigInternal();
         _suppressPush = false;
@@ -125,6 +129,25 @@ public sealed partial class MuelleDockViewModel : ObservableObject
     {
         var style = _getLiveGlassStyle();
         ActiveGlassSummary = style.Name;
+
+        _liveGlassSyncTimer ??= CreateLiveGlassSyncTimer();
+        _liveGlassSyncTimer.Stop();
+        _liveGlassSyncTimer.Start();
+    }
+
+    private DispatcherTimer CreateLiveGlassSyncTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            var style = _getLiveGlassStyle();
+            if (_service.ConfigService.UpdateCustomGlassIfActive(style))
+            {
+                MuelleDockService.NotifyConfigChanged();
+            }
+        };
+        return timer;
     }
 
     public void RefreshRunningStatus()
@@ -233,7 +256,11 @@ public sealed partial class MuelleDockViewModel : ObservableObject
         Mascot = Mascot,
         MascotCharacter = MascotCharacter,
         MascotAlwaysVisible = MascotAlwaysVisible,
-        MascotBreakReminder = MascotBreakReminder
+        MascotBreakReminder = MascotBreakReminder,
+        CustomGlass = (Appearance == MuelleAppearance.DuoWall ||
+                       (SeparateMenuBarAppearance && MenuBarAppearance == MuelleAppearance.DuoWall))
+            ? MuelleConfigService.BuildCustomGlassTheme(_getLiveGlassStyle())
+            : null
     };
 
     [RelayCommand]
@@ -294,10 +321,14 @@ public sealed partial class MuelleDockViewModel : ObservableObject
     {
         var style = _getLiveGlassStyle();
         ActiveGlassSummary = style.Name;
-        Appearance = MuelleConfigService.MapGlassStyleToMuelleAppearance(style);
+        _suppressPush = true;
+        Appearance = MuelleAppearance.DuoWall;
         SeparateMenuBarAppearance = false;
-        PushMuelleConfig();
-        _setStatus($"Synced Muelle appearance to '{Appearance}' matching DuoWall's '{style.Name}' theme.", false);
+        _suppressPush = false;
+        _service.ConfigService.ApplyDuoWallGlobalTheme(style, syncMenuBar: true);
+        MuelleDockService.NotifyConfigChanged();
+        RefreshRunningStatus();
+        _setStatus($"Applied exact DuoWall Global Glass Theme ('{style.Name}') to Muelle Dock & Menu Bar.", false);
     }
 
     [RelayCommand]

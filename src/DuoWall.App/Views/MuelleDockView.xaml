@@ -74,8 +74,8 @@
             <Border Style="{StaticResource DuoCardStyle}" Margin="0,0,0,14">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,10">
-                        <ui:Button DockPanel.Dock="Right" Appearance="Secondary" Padding="10,5" Command="{Binding SyncGlassThemeFromWidgetStudioCommand}">
-                            <TextBlock Text="{Binding ActiveGlassSummary, StringFormat='Match Widget Theme ({0})'}" FontSize="11.5" FontWeight="SemiBold" />
+                        <ui:Button DockPanel.Dock="Right" Appearance="Primary" Padding="12,6" Command="{Binding SyncGlassThemeFromWidgetStudioCommand}">
+                            <TextBlock Text="{Binding ActiveGlassSummary, StringFormat='Apply Global DuoWall Theme ({0})'}" FontSize="11.5" FontWeight="SemiBold" />
                         </ui:Button>
                         <TextBlock Text="GLASS THEME &amp; APPEARANCE" FontSize="11" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
@@ -85,6 +85,8 @@
                     <WrapPanel Margin="0,0,0,12">
                         <RadioButton Content="Follow Windows (Auto)" Style="{StaticResource PillRadioStyle}" GroupName="MuelleApp"
                                      IsChecked="{Binding Appearance, Converter={StaticResource EnumEq}, ConverterParameter=Auto}" />
+                        <RadioButton Content="DuoWall Global" Style="{StaticResource PillRadioStyle}" GroupName="MuelleApp"
+                                     IsChecked="{Binding Appearance, Converter={StaticResource EnumEq}, ConverterParameter=DuoWall}" />
                         <RadioButton Content="Frosted Glass" Style="{StaticResource PillRadioStyle}" GroupName="MuelleApp"
                                      IsChecked="{Binding Appearance, Converter={StaticResource EnumEq}, ConverterParameter=Frosted}" />
                         <RadioButton Content="Clear Glass" Style="{StaticResource PillRadioStyle}" GroupName="MuelleApp"
@@ -102,6 +104,8 @@
                     <WrapPanel Margin="24,0,0,0" IsEnabled="{Binding SeparateMenuBarAppearance}">
                         <RadioButton Content="Auto" Style="{StaticResource PillRadioStyle}" GroupName="MbApp"
                                      IsChecked="{Binding MenuBarAppearance, Converter={StaticResource EnumEq}, ConverterParameter=Auto}" />
+                        <RadioButton Content="DuoWall Global" Style="{StaticResource PillRadioStyle}" GroupName="MbApp"
+                                     IsChecked="{Binding MenuBarAppearance, Converter={StaticResource EnumEq}, ConverterParameter=DuoWall}" />
                         <RadioButton Content="Frosted" Style="{StaticResource PillRadioStyle}" GroupName="MbApp"
                                      IsChecked="{Binding MenuBarAppearance, Converter={StaticResource EnumEq}, ConverterParameter=Frosted}" />
                         <RadioButton Content="Clear" Style="{StaticResource PillRadioStyle}" GroupName="MbApp"
