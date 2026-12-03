@@ -14,13 +14,6 @@ public enum OutputImageFormat
     JpegHighQuality
 }
 
-public enum TaskbarDisplayMode
-{
-    Both,
-    PrimaryOnly,
-    SecondaryOnly
-}
-
 /// <summary>
 /// Persisted application settings and preferences.
 /// </summary>
@@ -70,21 +63,14 @@ public sealed class AppSettings
     public bool EnableWidgetSnapToGrid { get; set; } = true;
     public int WidgetGridSizePx { get; set; } = 16;
 
-    // V2.2 Custom Gallery Site, Universal Widget Accent, & Taskbar Tweaks
+    // V2.2 Custom Gallery Site & Universal Widget Accent
     public string PreferredGallerySource { get; set; } = "UltraWideWallpapers";
     public string? CustomGallerySiteUrl { get; set; }
     public string WidgetAccentColorHex { get; set; } = "#FF38BDF8";
     public bool AutoWidgetAccentFromWallpaper { get; set; } = true;
 
-    public bool EnableTaskbarGlass { get; set; }
-    public bool MakeTaskbarInvisible { get; set; }
-    public bool CenterTaskbarIcons { get; set; }
-    public bool EnableTaskbarGlassDock { get; set; } = true;
-    public TaskbarDisplayMode TaskbarDisplayTarget { get; set; } = TaskbarDisplayMode.Both;
-    public bool AutoHideTaskbar { get; set; }
-    public double TaskbarAcrylicOpacity { get; set; } = 0.62;
-    public double TaskbarDockExtraWidthPx { get; set; } = 16.0;
-    public double TaskbarDockHeightPx { get; set; } = 36.0;
+    // Muelle Dock & Menu Bar Integration (https://github.com/crafter-station/Muelle)
+    public bool EnableMuelleDock { get; set; }
 
     public string? LastAppliedWallpaperId { get; set; }
     public string? LastAppliedImagePath { get; set; }

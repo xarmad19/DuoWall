@@ -2,11 +2,10 @@ using System.Windows.Controls;
 
 namespace DuoWall.App.Views;
 
-public partial class TaskbarTweaksView : UserControl
+public partial class MuelleDockView : UserControl
 {
-    public TaskbarTweaksView()
+    public MuelleDockView()
     {
         InitializeComponent();
     }
 }
-

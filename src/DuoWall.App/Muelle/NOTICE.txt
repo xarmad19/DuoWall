@@ -1,0 +1,11 @@
+DuoWall by SRMD — Muelle Dock Integration
+==========================================
+
+This directory bundles official release binaries (v0.1.29) of Muelle:
+  Repository : https://github.com/crafter-station/Muelle
+  License    : MIT License (see LICENSE in this folder)
+  Author     : Muelle contributors / Crafter Station
+
+Muelle provides the macOS-inspired glass dock, cursor icon magnification,
+Genie window minimize animation, and optional top menu bar, replacing
+DuoWall's legacy Taskbar Tweaks implementation.

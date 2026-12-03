@@ -1,6 +1,6 @@
 ; Script generated for DuoWall by SRMD
 #ifndef MyAppVersion
-#define MyAppVersion "2.0.1"
+#define MyAppVersion "2.1.0"
 #endif
 #define MyAppName "DuoWall by SRMD"
 #define MyAppPublisher "Syed Sarmad Iftikhar"
@@ -56,4 +56,20 @@ Name: "{userstartup}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: au
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  MuellePath: String;
+begin
+  Result := '';
+  MuellePath := ExpandConstant('{app}\Muelle\muelle.exe');
+  if FileExists(MuellePath) then
+  begin
+    Exec(MuellePath, '--restore', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  end;
+  Exec('taskkill.exe', '/F /IM muelle-settings.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM muelle.exe /T', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
 

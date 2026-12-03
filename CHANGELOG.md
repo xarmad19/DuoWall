@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.1.0] - 2026-12-03
+
+### 🌟 Headline Upgrade: Muelle Dock & Menu Bar
+
+Version 2.1.0 replaces DuoWall's legacy custom Taskbar Tweaks implementation with **[crafter-station/Muelle](https://github.com/crafter-station/Muelle)** (v0.1.29, MIT License), bringing a native Rust/DirectComposition macOS-inspired dock, cursor magnification, Genie minimize animation, and optional top menu bar directly into DuoWall.
+
+---
+
+### ⚓ Muelle Dock & Menu Bar Integration
+- **Bundled Native Muelle Engine (`muelle.exe` & `muelle-settings.exe`)**:
+  - Replaced legacy `TaskbarTweaksService` and `TaskbarDockOverlayWindow` with `MuelleDockService` and `MuelleConfigService`.
+  - Cleanly hands off the Windows taskbar via Muelle's watchdog guard (`muelle.exe`) and restores the native taskbar automatically on disable or app exit (`muelle.exe --restore`).
+  - Live wallpaper backdrop notifications: applying a new wallpaper in DuoWall automatically notifies Muelle (`SPI_SETDESKWALLPAPER`) so the dock and menu bar update immediately.
+- **Full Native DuoWall Control Surface (`Muelle Dock` tab)**:
+  - Master engine toggle (**Enable Muelle Dock**), live running status pill, **Restart Dock**, **Restore Windows Taskbar**, and 1-click launch for Muelle's full Tauri studio (`muelle-settings.exe`).
+  - **Appearance & Theme Sync**: Choose between `Auto (Follow Windows)`, `Frosted Glass`, `Clear Glass`, `Liquid Glass`, `Light`, and `Dark`, plus optional independent top menu bar theme and 1-click **Match Widget Theme** preset mapping from DuoWall's Glass Studio.
+  - **Layout & Magnification**: Configure screen edge position (`Bottom`, `Left`, `Right`), icon spacing density (`Compact`, `Normal`, `Spacious`), icon size (`24–96 px`), cursor magnification (`24–160 px`), and screen edge gap (`0–32 px`).
+  - **Behavior, Genie Effect & Shortcuts**: Toggle `Always Visible` / `Auto-Hide` / `Smart Hide (Intelligent)`, animation speed, **Genie minimize animation** (`Normal`, `Fast`, `Faster`), bounce on open, running dots, recent apps, minimized thumbnails, Windows jump lists, Start launcher, Explorer pin, Downloads fan, and Recycle Bin.
+  - **Top Menu Bar, Media/AI Island, Weather & Mascot**: Full toggles for macOS-style top menu bar, multi-display menu bar, curved notch / floating bubble island (Now Playing & AI coding plan quotas), CPU/RAM/Net monitor, weather unit (`°C`/`°F`), and dock pixel-art mascot selector.
+- **Safe Config Preservation & Installer Upgrade Support**:
+  - Atomic updates to `%APPDATA%\Muelle\config.json` preserve user-pinned apps, grouped icons, recent history, and unknown future fields untouched, while initializing standalone self-updates as disabled to prevent binary conflicts.
+  - Inno Setup `PrepareToInstall` automatically invokes `muelle.exe --restore` before upgrading so in-place installations cleanly replace bundled Muelle binaries without locking files or leaving the taskbar hidden.
+
+---
+
 ## [2.0.1] - 2026-11-26
 
 ### 🌟 Headline Improvements

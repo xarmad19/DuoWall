@@ -3,7 +3,7 @@
     Builds, tests, publishes, packages, and generates SHA-256 checksums for DuoWall by SRMD.
 #>
 param(
-    [string]$Version = "2.0.1"
+    [string]$Version = "2.1.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -31,6 +31,9 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 Copy-Item (Join-Path $pubDir "DuoWall.exe") (Join-Path $stage "DuoWall.exe")
 if (Test-Path (Join-Path $pubDir "libvlc")) {
     Copy-Item (Join-Path $pubDir "libvlc") (Join-Path $stage "libvlc") -Recurse -Force
+}
+if (Test-Path (Join-Path $pubDir "Muelle")) {
+    Copy-Item (Join-Path $pubDir "Muelle") (Join-Path $stage "Muelle") -Recurse -Force
 }
 Copy-Item (Join-Path $root "README.md") (Join-Path $stage "README.md")
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $stage "LICENSE")

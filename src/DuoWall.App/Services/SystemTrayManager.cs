@@ -268,10 +268,10 @@ public sealed class SystemTrayManager : IDisposable
         itemWidgets.Click += (_, _) => RestoreMainWindow(6);
         menu.Items.Add(itemWidgets);
 
-        // 4. Taskbar Tweaks
+        // 4. Muelle Dock
         var itemTaskbar = new System.Windows.Controls.MenuItem
         {
-            Header = "Taskbar Tweaks"
+            Header = "Muelle Dock"
         };
         itemTaskbar.Click += (_, _) => RestoreMainWindow(9);
         menu.Items.Add(itemTaskbar);

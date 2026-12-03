@@ -148,7 +148,8 @@ public partial class App : Application
         sc.AddSingleton<LocalWidgetMarketplaceProvider>();
         sc.AddSingleton<GitHubReleaseService>();
         sc.AddSingleton<YouTubeWallpaperService>();
-        sc.AddSingleton<TaskbarTweaksService>();
+        sc.AddSingleton<MuelleConfigService>();
+        sc.AddSingleton<MuelleDockService>();
         sc.AddSingleton<DesktopOverlayCoordinator>();
         sc.AddSingleton<SystemTrayManager>();
         sc.AddSingleton<MainViewModel>();
@@ -292,11 +293,11 @@ public partial class App : Application
         await Task.Delay(800);
         SaveElementToPng(window, System.IO.Path.Combine(outDir, "03_widget_marketplace.png"), 1360, 860);
 
-        // 4. Taskbar Tweaks
+        // 4. Muelle Dock & Menu Bar
         vm.CurrentPageIndex = 9;
         window.UpdateLayout();
         await Task.Delay(800);
-        SaveElementToPng(window, System.IO.Path.Combine(outDir, "04_taskbar_tweaks.png"), 1360, 860);
+        SaveElementToPng(window, System.IO.Path.Combine(outDir, "04_muelle_dock.png"), 1360, 860);
 
         // 5. About Me Dialog
         var about = new AboutMeDialogWindow

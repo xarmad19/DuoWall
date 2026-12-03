@@ -33,7 +33,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly WeatherService _weatherService;
     private readonly GitHubReleaseService _releaseService;
     private readonly DesktopOverlayCoordinator _overlayCoordinator;
-    private readonly TaskbarTweaksService _taskbarTweaksService;
+    private readonly MuelleDockService _muelleDockService;
     private readonly CustomWebsiteGalleryProvider _customSiteProvider = new();
 
     private CancellationTokenSource? _galleryCts;
@@ -157,7 +157,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public WidgetStudioViewModel WidgetStudio { get; }
     public ProfilesViewModel Profiles { get; }
     public LiveWallpaperViewModel LiveWallpaper { get; }
-    public TaskbarTweaksViewModel TaskbarTweaks { get; }
+    public MuelleDockViewModel MuelleDock { get; }
 
     public AppSettings Settings { get; private set; }
 
@@ -188,7 +188,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         LocalWidgetMarketplaceProvider marketplaceProvider,
         GitHubReleaseService releaseService,
         YouTubeWallpaperService youtubeService,
-        TaskbarTweaksService taskbarTweaksService,
+        MuelleDockService muelleDockService,
         DesktopOverlayCoordinator overlayCoordinator)
     {
         _displayDetector = displayDetector;
@@ -201,7 +201,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _watcher = watcher;
         _weatherService = weatherService;
         _releaseService = releaseService;
-        _taskbarTweaksService = taskbarTweaksService;
+        _muelleDockService = muelleDockService;
         _overlayCoordinator = overlayCoordinator;
 
         Settings = _db.LoadSettings();
@@ -247,13 +247,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             () => BackgroundColorHex,
             RefreshLocalLibrary);
 
-        TaskbarTweaks = new TaskbarTweaksViewModel(
+        MuelleDock = new MuelleDockViewModel(
             _db,
-            _taskbarTweaksService,
+            _muelleDockService,
             () => WidgetStudio.LiveGlassStyle,
             SetStatus);
 
-        WidgetStudio.PreviewSurfaceInvalidated += () => TaskbarTweaks.RefreshGlassThemeChanged();
+        WidgetStudio.PreviewSurfaceInvalidated += () => MuelleDock.RefreshGlassThemeSummary();
 
         _overlayCoordinator.WidgetBoundsUpdatedFromDesktop += w => WidgetStudio.NotifyDesktopWidgetBoundsChanged(w);
         _overlayCoordinator.AutoProfileActivated += (prof, res) =>
@@ -324,7 +324,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             WidgetStudio.LiveGlassStyle);
 
         WidgetStudio.RefreshWallpaperPreviewBackdrop(Settings.LastAppliedImagePath);
-        TaskbarTweaks.Initialize(Settings);
+        MuelleDock.Initialize(Settings);
 
         if (isStartupApplyMode)
         {
@@ -948,6 +948,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ApplyProgress = 0.92;
             ApplyProgressMessage = "Applying per-monitor wallpapers via Windows IDesktopWallpaper...";
             _wallpaperApplier.ApplyMonitorWallpapers(realMonitors, renderedFiles, placement.BackgroundColorHex);
+            MuelleDockService.NotifyWallpaperChanged();
 
             // Step 7: Persist state & update UI
             item.LastAppliedUtc = DateTime.UtcNow;
@@ -1861,7 +1862,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();
         _customSiteProvider.Dispose();
-        _taskbarTweaksService.Dispose();
+        _muelleDockService.Dispose();
         _watcher.Dispose();
     }
 }

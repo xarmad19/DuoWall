@@ -5,6 +5,7 @@ using DuoWall.Core.Models;
 using DuoWall.Core.Packages;
 using DuoWall.Core.Services;
 using DuoWall.Core.Storage;
+using DuoWall.Core.Theming;
 using DuoWall.Core.Widgets;
 using Xunit;
 
@@ -129,10 +130,6 @@ public sealed class V22FeatureTests : IDisposable
         var profiles = BuiltInProfilePresets.CreateDefaultProfiles();
         Assert.All(profiles, p => Assert.DoesNotContain(p.Widgets, w => w.Kind == WidgetKind.AmbientGeometry));
         Assert.All(profiles, p => Assert.DoesNotContain(p.Widgets, w => w.Kind == WidgetKind.PanoramicVideo));
-
-        var settings = new AppSettings();
-        Assert.InRange(settings.TaskbarDockExtraWidthPx, 4.0, 240.0);
-        Assert.InRange(settings.TaskbarDockHeightPx, 26.0, 76.0);
     }
 
     [Fact]
@@ -190,28 +187,79 @@ public sealed class V22FeatureTests : IDisposable
     }
 
     [Fact]
-    public void TaskbarClusterLayoutHelper_ExcludesOffscreenPagersAndTrailingRightGaps()
+    public void MuelleConfigService_PreservesDockOwnedRosterAndUnknownFields()
     {
-        var candidates = new List<TaskbarButtonCandidate>
+        string cfgPath = Path.Combine(_tempDir, "muelle", "config.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(cfgPath)!);
+        File.WriteAllText(cfgPath, """
         {
-            new(500, 548, 1032, 1080, IsButton: true, IsOffscreen: false, Name: "File Explorer"),
-            new(550, 598, 1032, 1080, IsButton: true, IsOffscreen: false, Name: "Google Chrome"),
-            new(600, 648, 1032, 1080, IsButton: true, IsOffscreen: false, Name: "Calculator"),
-            // Trailing offscreen / non-button / orphan spacer elements that previously inflated dock right edge
-            new(650, 698, 1032, 1080, IsButton: true, IsOffscreen: true, Name: "Closed App Ghost"),
-            new(650, 740, 1032, 1080, IsButton: false, IsOffscreen: false, Name: "Running applications spacer"),
-            new(690, 738, 1032, 1080, IsButton: true, IsOffscreen: false, Name: "Scroll Down"),
-            new(745, 793, 1032, 1080, IsButton: true, IsOffscreen: false, Name: "Detached Orphan")
-        };
+          "version": 1,
+          "pinned": ["C:\\Windows\\explorer.exe", "msedge.exe"],
+          "groups": [{ "id": "group-1", "apps": ["code.exe"] }],
+          "recent": ["notepad.exe"],
+          "customFutureFlag": "preserve-me",
+          "iconSize": 52,
+          "dockPosition": "left"
+        }
+        """);
 
-        var bounds = TaskbarClusterLayoutHelper.ComputeContiguousButtonClusterBounds(
-            candidates, containerLeft: 120, containerRight: 1680, minButtonHeight: 20);
+        var svc = new MuelleConfigService(cfgPath);
+        var loaded = svc.LoadPreferences();
+        Assert.Equal(52, loaded.IconSize);
+        Assert.Equal(MuelleDockPosition.Left, loaded.DockPosition);
 
-        Assert.True(bounds.IsValid);
-        Assert.Equal(3, bounds.ButtonCount);
-        Assert.Equal(500, bounds.LeftPx);
-        Assert.Equal(648, bounds.RightPx);
-        Assert.Equal(148, bounds.WidthPx);
+        loaded.IconSize = 60;
+        loaded.MagnifiedSize = 92;
+        loaded.Appearance = MuelleAppearance.LiquidGlass;
+        loaded.DockHidingMode = MuelleHidingMode.Automatic;
+        loaded.GenieSpeed = MuelleGenieSpeed.Faster;
+        svc.SavePreferences(loaded);
+
+        string updatedRaw = File.ReadAllText(cfgPath);
+        Assert.Contains("\"customFutureFlag\": \"preserve-me\"", updatedRaw);
+        Assert.Contains("\"msedge.exe\"", updatedRaw);
+        Assert.Contains("\"group-1\"", updatedRaw);
+        Assert.Contains("\"appearance\": \"liquidGlass\"", updatedRaw);
+        Assert.Contains("\"autoHide\": true", updatedRaw);
+        Assert.Contains("\"smartHide\": false", updatedRaw);
+        Assert.Contains("\"genieSpeed\": \"faster\"", updatedRaw);
+    }
+
+    [Fact]
+    public void MuelleConfigService_EnsureInitializedForDuoWall_DisablesSelfUpdater()
+    {
+        string cfgPath = Path.Combine(_tempDir, "muelle_init", "config.json");
+        var svc = new MuelleConfigService(cfgPath);
+        svc.EnsureInitializedForDuoWall();
+
+        Assert.True(File.Exists(cfgPath));
+        string raw = File.ReadAllText(cfgPath);
+        Assert.Contains("\"checkUpdates\": false", raw);
+        Assert.Contains("\"autoUpdate\": false", raw);
+    }
+
+    [Fact]
+    public void MuelleIntegration_PersistsSettingMapsThemesAndBundlesBinaries()
+    {
+        var db = new DuoWallDatabase(Path.Combine(_tempDir, "muelle_settings.db"));
+        var settings = db.LoadSettings();
+        Assert.False(settings.EnableMuelleDock);
+
+        settings.EnableMuelleDock = true;
+        db.SaveSettings(settings);
+
+        var reloaded = db.LoadSettings();
+        Assert.True(reloaded.EnableMuelleDock);
+
+        Assert.Equal(MuelleAppearance.Clear, MuelleConfigService.MapGlassStyleToMuelleAppearance(GlassmorphismStyle.GetPreset("Crystal")));
+        Assert.Equal(MuelleAppearance.Dark, MuelleConfigService.MapGlassStyleToMuelleAppearance(GlassmorphismStyle.GetPreset("Dark Glass")));
+        Assert.Equal(MuelleAppearance.Frosted, MuelleConfigService.MapGlassStyleToMuelleAppearance(GlassmorphismStyle.GetPreset("Frosted Glass")));
+
+        string root = FindRepoRoot();
+        string muelleDir = Path.Combine(root, "src", "DuoWall.App", "Muelle");
+        Assert.True(File.Exists(Path.Combine(muelleDir, "muelle.exe")), "Expected bundled muelle.exe");
+        Assert.True(File.Exists(Path.Combine(muelleDir, "muelle-settings.exe")), "Expected bundled muelle-settings.exe");
+        Assert.True(File.Exists(Path.Combine(muelleDir, "LICENSE")), "Expected Muelle MIT LICENSE");
     }
 
     [Fact]
@@ -383,43 +431,24 @@ public sealed class V22FeatureTests : IDisposable
         Assert.Contains("#00F0FF", restored.ActiveGlassCustomJson);
     }
 
-    [Fact]
-    public void TaskbarSettings_UniversalGlass_ConfigurationRoundtrip()
+    private static string FindRepoRoot()
     {
-        var db = new DuoWallDatabase(Path.Combine(_tempDir, "taskbar_settings.db"));
-        var settings = db.LoadSettings();
-
-        settings.EnableTaskbarGlass = true;
-        settings.TaskbarAcrylicOpacity = 0.65;
-        settings.CenterTaskbarIcons = false;
-        settings.EnableTaskbarGlassDock = false;
-        db.SaveSettings(settings);
-
-        var reloaded = db.LoadSettings();
-        Assert.True(reloaded.EnableTaskbarGlass);
-        Assert.Equal(0.65, reloaded.TaskbarAcrylicOpacity, 2);
-        Assert.False(reloaded.CenterTaskbarIcons);
-        Assert.False(reloaded.EnableTaskbarGlassDock);
+        string current = AppContext.BaseDirectory;
+        for (int i = 0; i < 7; i++)
+        {
+            if (File.Exists(Path.Combine(current, "DuoWall.sln")))
+                return current;
+            string? parent = Path.GetDirectoryName(current);
+            if (parent == null) break;
+            current = parent;
+        }
+        throw new InvalidOperationException("Could not locate DuoWall.sln repository root.");
     }
 
     [Fact]
     public void InnoSetupScript_DualInstallAndUpgradeDirectives_ConfiguredCorrectly()
     {
-        string current = AppContext.BaseDirectory;
-        string? root = null;
-        for (int i = 0; i < 7; i++)
-        {
-            if (File.Exists(Path.Combine(current, "DuoWall.sln")))
-            {
-                root = current;
-                break;
-            }
-            string? parent = Path.GetDirectoryName(current);
-            if (parent == null) break;
-            current = parent;
-        }
-
-        Assert.NotNull(root);
+        string root = FindRepoRoot();
         string issPath = Path.Combine(root, "installer", "DuoWall.iss");
         Assert.True(File.Exists(issPath), $"Expected DuoWall.iss to exist at {issPath}");
 

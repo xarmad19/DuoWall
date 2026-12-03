@@ -88,6 +88,8 @@ public partial class MainWindow : FluentWindow
         ViewSettings.Visibility = index == 5 ? Visibility.Visible : Visibility.Collapsed;
         ViewWidgetStudio.Visibility = index == 6 ? Visibility.Visible : Visibility.Collapsed;
         ViewProfiles.Visibility = index == 7 ? Visibility.Visible : Visibility.Collapsed;
-        ViewTaskbarTweaks.Visibility = index == 9 ? Visibility.Visible : Visibility.Collapsed;
+        ViewMuelleDock.Visibility = index == 9 ? Visibility.Visible : Visibility.Collapsed;
+        if (index == 9 && DataContext is MainViewModel vmRefresh)
+            vmRefresh.MuelleDock.RefreshRunningStatus();
     }
 }
