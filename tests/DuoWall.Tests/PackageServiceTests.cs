@@ -249,20 +249,34 @@ public sealed class PackageServiceTests : IDisposable
         Assert.Contains(sysNet.Manifest.Tags, t => t.Equals("Adapter", StringComparison.OrdinalIgnoreCase) || t.Equals("Adapters", StringComparison.OrdinalIgnoreCase));
     }
 
+    private static string FindRepoRoot()
+    {
+        string current = AppContext.BaseDirectory;
+        for (int i = 0; i < 7; i++)
+        {
+            if (File.Exists(Path.Combine(current, "DuoWall.sln")))
+                return current;
+            string? parent = Path.GetDirectoryName(current);
+            if (parent == null) break;
+            current = parent;
+        }
+        throw new InvalidOperationException("Could not locate DuoWall.sln repository root.");
+    }
+
     [Fact]
     public async Task InstallWidgetInUserDuoWall()
     {
-        string dwwpPath = @"d:\Downloads\System & Network.widget.dwwp";
+        string dwwpPath = Path.Combine(FindRepoRoot(), "packages", "System & Network.widget.dwwp");
         Assert.True(File.Exists(dwwpPath));
 
         var svc = new WidgetPackageService();
-        string packagesRoot = DuoWall.Core.Models.AppSettings.GetDefaultPackagesDirectory();
+        string packagesRoot = Path.Combine(_tempDir, "packages");
         var res = await svc.ImportPackageAsync(dwwpPath, packagesRoot);
         Assert.True(res.Success, res.ErrorMessage);
         Assert.NotNull(res.InstalledRecord);
         Assert.NotNull(res.Manifest);
 
-        var db = new DuoWall.Core.Storage.DuoWallDatabase();
+        var db = new DuoWall.Core.Storage.DuoWallDatabase(Path.Combine(_tempDir, "duowall_pkg_test.db"));
         db.SaveInstalledPackage(res.InstalledRecord!);
 
         var profiles = db.LoadDesktopProfilesEnsureDefaults();

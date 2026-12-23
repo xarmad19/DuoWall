@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.2.1] - 2026-12-23
+
+### 🔧 Fixes & UI Polish: System & Network Widget
+
+- **Strict Physical Ethernet Adapter Filtering**:
+  - Added `EthernetAdapterClassifier` (`DuoWall.Core`) paired with WMI `AdapterType`, `PhysicalAdapter`, and `PNPDeviceID` inspection in `NetworkAdapterService`.
+  - Ensures **only** physical wired Ethernet cards (e.g., `Ethernet`, `PTCL`) appear in the System & Network switcher—even when disabled or given custom names—while strictly excluding `Wi-Fi`, `Bluetooth Network Connection` (`BTH\MS_BTHPAN`), VPN tunnels, and virtual adapters.
+- **Readable Non-Clipping Quick-Switch Pill Buttons**:
+  - Fixed `WidgetContentControl.RebuildNetworkAdapterButtons` where `Button.Padding` was ignored by the custom `ControlTemplate`.
+  - Bound `Border.Padding` cleanly (`12, 5, 12, 5`), increased `MinHeight` to `28` and `FontSize` to `11.5` with `CornerRadius(9)`, hover highlight triggers, and cached render-state keys so 1Hz telemetry refreshes no longer interrupt hover/click state.
+
+---
+
 ## [2.2.0] - 2026-12-03
 
 ### ✨ New Feature: "Apply Global DuoWall Theme" inside Muelle & Live Optical Glass Sync

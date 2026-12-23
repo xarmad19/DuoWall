@@ -9,6 +9,7 @@ using System.Security.Principal;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using DuoWall.Core.Services;
 
 namespace DuoWall.App.Services;
 
@@ -16,6 +17,9 @@ public sealed class NetworkAdapterInfo
 {
     public string Name { get; init; } = string.Empty;
     public string Description { get; init; } = string.Empty;
+    public string? AdapterType { get; init; }
+    public bool? PhysicalAdapter { get; init; }
+    public string? PnpDeviceId { get; init; }
     public bool IsEnabled { get; set; }
     public bool IsConnected { get; set; }
     public int InterfaceIndex { get; set; }
@@ -23,8 +27,9 @@ public sealed class NetworkAdapterInfo
 }
 
 /// <summary>
-/// Service to enumerate physical/dedicated network adapters in Windows, monitor connection changes,
-/// and switch between active network connections by enabling the target adapter and disabling all others.
+/// Service to enumerate physical Ethernet adapters in Windows, monitor connection changes,
+/// and switch between active Ethernet connections by enabling the target adapter and disabling all others.
+/// Wi-Fi, Bluetooth and virtual adapters are intentionally excluded from the list and are never touched by switching.
 /// </summary>
 public static class NetworkAdapterService
 {
@@ -82,7 +87,7 @@ public static class NetworkAdapterService
         try
         {
             using var searcher = new ManagementObjectSearcher(
-                "SELECT NetConnectionID, Name, Description, NetEnabled, NetConnectionStatus, InterfaceIndex " +
+                "SELECT NetConnectionID, Name, Description, NetEnabled, NetConnectionStatus, InterfaceIndex, AdapterType, PhysicalAdapter, PNPDeviceID " +
                 "FROM Win32_NetworkAdapter " +
                 "WHERE NetConnectionID IS NOT NULL");
 
@@ -94,6 +99,9 @@ public static class NetworkAdapterService
 
                 string desc = obj["Description"]?.ToString() ?? string.Empty;
                 string name = obj["Name"]?.ToString() ?? connId;
+                string? adapterType = obj["AdapterType"]?.ToString();
+                string? pnpDeviceId = obj["PNPDeviceID"]?.ToString();
+                bool? physicalAdapter = obj["PhysicalAdapter"] is bool phys ? phys : null;
 
                 // Filter out pseudo/virtual tunnels or debug interfaces
                 if (name.Contains("WAN Miniport", StringComparison.OrdinalIgnoreCase) ||
@@ -119,6 +127,9 @@ public static class NetworkAdapterService
                 {
                     Name = connId,
                     Description = !string.IsNullOrWhiteSpace(desc) ? desc : name,
+                    AdapterType = adapterType,
+                    PhysicalAdapter = physicalAdapter,
+                    PnpDeviceId = pnpDeviceId,
                     IsEnabled = isEnabled,
                     IsConnected = status == 2, // 2 = Connected in Win32_NetworkAdapter
                     InterfaceIndex = ifIndex
@@ -135,7 +146,43 @@ public static class NetworkAdapterService
             list = QueryAdaptersNetshFallback();
         }
 
-        return list.OrderBy(a => a.Name).ToList();
+        return FilterEthernetAdapters(list).OrderBy(a => a.Name).ToList();
+    }
+
+    /// <summary>
+    /// Keeps only physical Ethernet adapters. Wi-Fi, Bluetooth, VPN and virtual adapters are removed.
+    /// </summary>
+    private static List<NetworkAdapterInfo> FilterEthernetAdapters(List<NetworkAdapterInfo> adapters)
+    {
+        if (adapters.Count == 0) return adapters;
+
+        NetworkInterface[] interfaces;
+        try
+        {
+            interfaces = NetworkInterface.GetAllNetworkInterfaces();
+        }
+        catch
+        {
+            interfaces = Array.Empty<NetworkInterface>();
+        }
+
+        return adapters.Where(a => IsEthernetAdapter(a, interfaces)).ToList();
+    }
+
+    private static bool IsEthernetAdapter(NetworkAdapterInfo adapter, NetworkInterface[] interfaces)
+    {
+        NetworkInterface? match = interfaces.FirstOrDefault(ni =>
+            string.Equals(ni.Name, adapter.Name, StringComparison.OrdinalIgnoreCase) ||
+            (!string.IsNullOrWhiteSpace(adapter.Description) &&
+             string.Equals(ni.Description, adapter.Description, StringComparison.OrdinalIgnoreCase)));
+
+        return EthernetAdapterClassifier.IsPhysicalEthernet(
+            adapter.Name,
+            adapter.Description,
+            adapter.AdapterType,
+            adapter.PhysicalAdapter,
+            adapter.PnpDeviceId,
+            match?.NetworkInterfaceType);
     }
 
     private static List<NetworkAdapterInfo> QueryAdaptersNetshFallback()

@@ -1,6 +1,6 @@
 ; Script generated for DuoWall by SRMD
 #ifndef MyAppVersion
-#define MyAppVersion "2.2.0"
+#define MyAppVersion "2.2.1"
 #endif
 #define MyAppName "DuoWall by SRMD"
 #define MyAppPublisher "Syed Sarmad Iftikhar"

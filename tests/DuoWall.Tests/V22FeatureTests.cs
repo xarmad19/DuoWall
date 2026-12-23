@@ -525,6 +525,85 @@ public sealed class V22FeatureTests : IDisposable
         Assert.Contains("\"backgroundTint\"", rawCfg);
     }
 
+    [Fact]
+    public void EthernetAdapterClassifier_KeepsOnlyPhysicalEthernetCardsAndExcludesWifiAndBluetooth()
+    {
+        // Active Intel PCI Ethernet card (PTCL) -> KEEP
+        Assert.True(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "PTCL",
+            "Intel(R) Ethernet Connection (2) I219-LM",
+            "Ethernet 802.3",
+            physicalAdapter: true,
+            pnpDeviceId: @"PCI\VEN_8086&DEV_15B7&SUBSYS_06B91028&REV_31\3&11583659&0&FE",
+            managedType: System.Net.NetworkInformation.NetworkInterfaceType.Ethernet));
+
+        // Disabled Realtek PCIe GbE card (AdapterType null, not present in NetworkInterface.GetAllNetworkInterfaces) -> KEEP
+        Assert.True(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "Ethernet",
+            "Realtek PCIe GbE Family Controller",
+            adapterType: null,
+            physicalAdapter: true,
+            pnpDeviceId: @"PCI\VEN_10EC&DEV_8161&SUBSYS_816810EC&REV_15\4&1B4326&0&00E6",
+            managedType: null));
+
+        // Renamed disabled Realtek PCIe GbE card ("Secondary ISP") -> STILL KEEP
+        Assert.True(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "Secondary ISP",
+            "Realtek PCIe GbE Family Controller",
+            adapterType: null,
+            physicalAdapter: true,
+            pnpDeviceId: @"PCI\VEN_10EC&DEV_8161&SUBSYS_816810EC&REV_15\4&1B4326&0&00E6",
+            managedType: null));
+
+        // Wi-Fi adapter (both disabled and enabled) -> EXCLUDE
+        Assert.False(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "Wi-Fi",
+            "Realtek RTL8723B Wireless LAN 802.11n USB 2.0 Network Adapter",
+            adapterType: null,
+            physicalAdapter: true,
+            pnpDeviceId: @"USB\VID_0BDA&PID_B720&MI_02\6&2CC772BC&0&0002",
+            managedType: null));
+        Assert.False(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "Wi-Fi",
+            "Realtek RTL8723B Wireless LAN 802.11n USB 2.0 Network Adapter",
+            "Ethernet 802.3",
+            physicalAdapter: true,
+            pnpDeviceId: @"USB\VID_0BDA&PID_B720&MI_02\6&2CC772BC&0&0002",
+            managedType: System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211));
+
+        // Bluetooth PAN (even if Windows reports managedType == Ethernet when active) -> EXCLUDE
+        Assert.False(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "Bluetooth Network Connection",
+            "Bluetooth Device (Personal Area Network)",
+            adapterType: null,
+            physicalAdapter: true,
+            pnpDeviceId: @"BTH\MS_BTHPAN\7&12C0E739&0&2",
+            managedType: null));
+        Assert.False(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "Bluetooth Network Connection",
+            "Bluetooth Device (Personal Area Network)",
+            "Ethernet 802.3",
+            physicalAdapter: true,
+            pnpDeviceId: @"BTH\MS_BTHPAN\7&12C0E739&0&2",
+            managedType: System.Net.NetworkInformation.NetworkInterfaceType.Ethernet));
+
+        // Virtual / VPN adapters -> EXCLUDE
+        Assert.False(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "vEthernet (Default Switch)",
+            "Hyper-V Virtual Ethernet Adapter",
+            "Ethernet 802.3",
+            physicalAdapter: false,
+            pnpDeviceId: @"ROOT\VMS_MP\0000",
+            managedType: System.Net.NetworkInformation.NetworkInterfaceType.Ethernet));
+        Assert.False(EthernetAdapterClassifier.IsPhysicalEthernet(
+            "WireGuard Tunnel",
+            "WireGuard Tunnel",
+            null,
+            physicalAdapter: false,
+            pnpDeviceId: @"SWD\WINTUN\0000",
+            managedType: System.Net.NetworkInformation.NetworkInterfaceType.Tunnel));
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_tempDir, recursive: true); } catch { }

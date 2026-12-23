@@ -3,7 +3,7 @@
     Builds, tests, publishes, packages, and generates SHA-256 checksums for DuoWall by SRMD.
 #>
 param(
-    [string]$Version = "2.2.0"
+    [string]$Version = "2.2.1"
 )
 
 $ErrorActionPreference = "Stop"

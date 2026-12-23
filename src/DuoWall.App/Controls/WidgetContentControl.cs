@@ -81,6 +81,7 @@ public sealed class WidgetContentControl : UserControl
     private ProgressBar? _statsRamBar;
     private TextBlock? _statsNetVal;
     private WrapPanel? _statsAdaptersHost;
+    private string _lastAdaptersRenderKey = string.Empty;
     private TextBlock? _statsDiskVal;
     private TextBlock? _statsGpuVal;
     private TextBlock? _statsThermalVal;
@@ -420,6 +421,7 @@ public sealed class WidgetContentControl : UserControl
         _calMonthGridHost = null;
         _calUpcomingSection = null;
         _statsCpuVal = null;
+        _lastAdaptersRenderKey = string.Empty;
         _wxTempText = null;
         _wxIconHost = null;
         _wxLastRenderedIconKey = string.Empty;
@@ -953,7 +955,7 @@ public sealed class WidgetContentControl : UserControl
         _statsRamVal = new TextBlock { FontFamily = ff, FontSize = 11.5, FontWeight = FontWeights.SemiBold };
         _statsRamBar = new ProgressBar { Height = 5, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 2, 0, 6), Background = new SolidColorBrush(Color.FromArgb(55, 255, 255, 255)), Visibility = showBars ? Visibility.Visible : Visibility.Collapsed };
         _statsNetVal = new TextBlock { FontFamily = ff, FontSize = 11, Margin = new Thickness(0, 1, 0, 2) };
-        _statsAdaptersHost = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 4) };
+        _statsAdaptersHost = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 6) };
         _statsDiskVal = new TextBlock { FontFamily = ff, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 2) };
         _statsGpuVal = new TextBlock { FontFamily = ff, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 2) };
         _statsThermalVal = new TextBlock { FontFamily = ff, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 2) };
@@ -2541,13 +2543,27 @@ public sealed class WidgetContentControl : UserControl
     private void RebuildNetworkAdapterButtons(IReadOnlyList<NetworkAdapterInfo> adapters)
     {
         if (_statsAdaptersHost == null) return;
+
+        var ff = ResolveFontFamily();
+        var secondaryColor = SecondaryTextColor();
+        bool isSwitching = NetworkAdapterService.IsSwitching;
+        string? switchingTarget = NetworkAdapterService.SwitchingToAdapterName;
+
+        string stateKey = adapters == null || adapters.Count == 0
+            ? "empty"
+            : $"{isSwitching}|{switchingTarget}|{secondaryColor}|{ff.Source}|" +
+              string.Join(";", adapters.Select(a => $"{a.Name}:{a.IsEnabled}:{a.IsConnected}:{a.IsActive}"));
+
+        if (string.Equals(_lastAdaptersRenderKey, stateKey, StringComparison.Ordinal) &&
+            (_statsAdaptersHost.Children.Count > 0 || stateKey == "empty"))
+        {
+            return;
+        }
+
+        _lastAdaptersRenderKey = stateKey;
         _statsAdaptersHost.Children.Clear();
 
         if (adapters == null || adapters.Count == 0) return;
-
-        var ff = ResolveFontFamily();
-        bool isSwitching = NetworkAdapterService.IsSwitching;
-        string? switchingTarget = NetworkAdapterService.SwitchingToAdapterName;
 
         foreach (var adapter in adapters)
         {
@@ -2556,8 +2572,11 @@ public sealed class WidgetContentControl : UserControl
 
             var btn = new Button
             {
-                Margin = new Thickness(0, 0, 6, 4),
-                Padding = new Thickness(8, 2.5, 8, 2.5),
+                Margin = new Thickness(0, 2, 8, 4),
+                Padding = new Thickness(12, 5, 12, 5),
+                MinHeight = 28,
+                SnapsToDevicePixels = true,
+                UseLayoutRounding = true,
                 Cursor = Cursors.Hand,
                 ToolTip = isCurrentActive
                     ? $"{adapter.Name} (Active & Connected)\n{adapter.Description}"
@@ -2569,12 +2588,14 @@ public sealed class WidgetContentControl : UserControl
             var template = new ControlTemplate(typeof(Button));
             var borderFactory = new FrameworkElementFactory(typeof(Border));
             borderFactory.Name = "ButtonBorder";
-            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(9));
+            borderFactory.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+            borderFactory.SetValue(Border.SnapsToDevicePixelsProperty, true);
 
             if (isCurrentActive)
             {
                 // Enabled and Connected: Light up green!
-                borderFactory.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(60, 16, 185, 129)));
+                borderFactory.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(64, 16, 185, 129)));
                 borderFactory.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(34, 197, 94)));
                 borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(1.5));
                 borderFactory.SetValue(UIElement.EffectProperty, new DropShadowEffect
@@ -2588,10 +2609,15 @@ public sealed class WidgetContentControl : UserControl
             else
             {
                 // Inactive / Disabled: Transparent glass button
-                borderFactory.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(24, 255, 255, 255)));
-                borderFactory.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(65, 255, 255, 255)));
+                borderFactory.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)));
+                borderFactory.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(75, 255, 255, 255)));
                 borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(1));
                 borderFactory.SetValue(UIElement.EffectProperty, null);
+
+                var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+                hoverTrigger.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(48, 255, 255, 255)), "ButtonBorder"));
+                hoverTrigger.Setters.Add(new Setter(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(145, 255, 255, 255)), "ButtonBorder"));
+                template.Triggers.Add(hoverTrigger);
             }
 
             var contentPresenterFactory = new FrameworkElementFactory(typeof(ContentPresenter));
@@ -2605,11 +2631,12 @@ public sealed class WidgetContentControl : UserControl
             var textBlock = new TextBlock
             {
                 FontFamily = ff,
-                FontSize = 10.5,
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
                 FontWeight = isCurrentActive ? FontWeights.Bold : FontWeights.SemiBold,
                 Foreground = isCurrentActive
                     ? new SolidColorBrush(Color.FromRgb(220, 252, 231))
-                    : new SolidColorBrush(SecondaryTextColor())
+                    : new SolidColorBrush(secondaryColor)
             };
 
             if (isSwitchingThis)
